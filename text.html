@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MARKET VITALS — Risk Terminal</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --sf:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Hiragino Sans','Yu Gothic UI',sans-serif;
+  --mono:ui-monospace,'SF Mono','Menlo','Monaco',monospace;
+  --num:-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',Arial,sans-serif;
+  
+  --red:#ff453a; --amber:#ff9f0a; --green:#32d74b; --blue:#0a84ff;
+  --bg:#000000;
+  
+  /* Liquid Glass Tokens (visionOS inspired) */
+  --gl-bg: rgba(255, 255, 255, 0.04);
+  --gl-blur: blur(50px) saturate(200%);
+  --gl-border: rgba(255, 255, 255, 0.08);
+  --gl-border-top: rgba(255, 255, 255, 0.25);
+  --gl-shadow: 0 24px 48px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+  
+  --t1:#ffffff; --t2:rgba(255,255,255,0.7); --t3:rgba(255,255,255,0.4);
+  --ease:cubic-bezier(0.25,1,0.4,1);
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  /* Dynamic ambient background */
+  background-image:
+    radial-gradient(circle at 15% 30%, rgba(40, 20, 80, 0.6) 0%, transparent 50%),
+    radial-gradient(circle at 85% 80%, rgba(10, 60, 80, 0.5) 0%, transparent 50%),
+    radial-gradient(circle at 50% 50%, rgba(80, 20, 40, 0.3) 0%, transparent 60%);
+  background-attachment:fixed;
+  color:var(--t1); font-family:var(--sf); font-size:14px; line-height:1.55;
+  -webkit-font-smoothing:antialiased; min-height:100vh; overflow-x:hidden;
+}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.2);border-radius:2px}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes in{from{opacity:0;transform:translateY(8px)scale(.98)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes barIn{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1)}}
+
+/* ─── Shared Glass Class ─── */
+.glass-panel {
+  background: var(--gl-bg);
+  backdrop-filter: var(--gl-blur);
+  -webkit-backdrop-filter: var(--gl-blur);
+  border: 1px solid var(--gl-border);
+  border-top-color: var(--gl-border-top);
+  box-shadow: var(--gl-shadow);
+  border-radius: 24px;
+}
+
+/* ─── HEADER ─── */
+.hdr{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 2rem; height:60px; position:sticky; top:0; z-index:100;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(30px) saturate(150%);
+  -webkit-backdrop-filter: blur(30px) saturate(150%);
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.brand{display:flex;align-items:baseline;gap:8px}
+.brand-name{font-size:16px;font-weight:700;letter-spacing:.1em}
+.brand-sub{font-family:var(--mono);font-size:10px;color:var(--t3);letter-spacing:.15em}
+.nav{display:flex;gap:4px}
+.tab{font-family:var(--sf);font-size:13px;font-weight:500;padding:6px 16px;border-radius:12px;
+  border:none;cursor:pointer;background:transparent;color:var(--t3);transition:all .2s var(--ease)}
+.tab:hover{color:var(--t1);background:rgba(255,255,255,0.05)}
+.tab.on{color:var(--t1);background:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.2)}
+.hdr-r{display:flex;align-items:center;gap:12px}
+.live{display:flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;
+  background:rgba(50,215,75,0.15); font-family:var(--mono);font-size:10px;color:var(--green);letter-spacing:.1em}
+.ld{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+#clock{font-family:var(--mono);font-size:12px;color:var(--t2);width:65px;text-align:right}
+
+/* ─── PANELS ─── */
+.panel{display:none;animation:fadeUp .4s var(--ease) both}
+.panel.on{display:block}
+.main{padding:2rem 2rem 4rem; max-width: 1400px; margin: 0 auto;}
+.sl{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.2em;color:var(--t3);
+  text-transform:uppercase;margin-bottom:16px;display:flex;align-items:center;gap:12px}
+.sl::after{content:'';flex:1;height:1px;background:rgba(255,255,255,0.1)}
+
+/* ─── METRICS GRID ─── */
+.mg{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:2rem}
+.mc{
+  padding:20px 24px; position:relative; overflow:hidden;
+  animation:in .5s var(--ease) both; transition:transform .3s var(--ease);
+}
+.mc:hover{transform:translateY(-3px)}
+.mc::before { content:''; position:absolute; top:0; left:10%; right:10%; height:1px; opacity:0.6; }
+.mc.danger::before { background:linear-gradient(90deg,transparent,var(--red),transparent); }
+.mc.warning::before{ background:linear-gradient(90deg,transparent,var(--amber),transparent); }
+.mc.safe::before   { background:linear-gradient(90deg,transparent,var(--green),transparent); }
+
+.mc-row1{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.mc-name{font-size:14px;font-weight:600;color:var(--t1)}
+.mc-tick{font-family:var(--mono);font-size:10px;color:var(--t3);margin-top:2px}
+.mc-price{font-family:var(--num);font-size:32px;font-weight:200;letter-spacing:-.03em;margin-bottom:4px}
+.mc-chg{font-family:var(--mono);font-size:12px;display:flex;gap:6px}
+.mc-range{margin-top:18px}
+.mc-rmeta{display:flex;justify-content:space-between;margin-bottom:6px;font-family:var(--mono);font-size:10px;color:var(--t3)}
+.mc-track{height:4px;background:rgba(255,255,255,0.1);border-radius:2px}
+.mc-fill{height:100%;border-radius:2px;position:relative;animation:barIn 1s var(--ease) both}
+.mc-dot{width:10px;height:10px;border-radius:50%;position:absolute;right:-5px;top:-3px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,0.8)}
+
+/* Status Colors */
+.mc-fill.danger {background:var(--red)} .mc-fill.warning{background:var(--amber)} .mc-fill.safe{background:var(--green)}
+.badge{padding:4px 10px;border-radius:20px;font-family:var(--mono);font-size:9px;font-weight:600;border:1px solid}
+.badge.danger{color:var(--red);background:rgba(255,69,58,0.1);border-color:rgba(255,69,58,0.3)}
+.badge.warning{color:var(--amber);background:rgba(255,159,10,0.1);border-color:rgba(255,159,10,0.3)}
+.badge.safe{color:var(--green);background:rgba(50,215,75,0.1);border-color:rgba(50,215,75,0.3)}
+
+/* ─── STOCKS ─── */
+.stock-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:2rem}
+.stock-card{padding:20px 24px; animation:in .5s var(--ease) both; transition:transform .3s var(--ease);}
+.stock-card:hover{transform:translateY(-3px);}
+.sk-ticker{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--t1)}
+.sk-name{font-size:12px;color:var(--t3);margin-bottom:12px}
+.sk-price{font-family:var(--num);font-size:26px;font-weight:200;margin-bottom:4px}
+.sk-chg{font-family:var(--mono);font-size:11px;margin-bottom:16px}
+.sk-meta{display:flex;flex-direction:column;gap:6px;font-size:11px;border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;margin-bottom:12px}
+.sk-row{display:flex;justify-content:space-between;color:var(--t2)}
+.sk-thesis{font-size:12px;color:var(--t2);line-height:1.6}
+
+/* ─── AI BAR ─── */
+.ai-bar{padding:24px 30px; margin-bottom:2rem}
+.ai-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.ai-title{font-size:16px;font-weight:600; background: linear-gradient(90deg, #fff, #a5a5a5); -webkit-background-clip: text; -webkit-text-fill-color: transparent;}
+.ai-sub{font-size:12px;color:var(--t3);margin-top:4px}
+#ai-btn{background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff; padding:8px 20px; border-radius:14px; cursor:pointer; font-weight:500; transition:all .2s;}
+#ai-btn:hover{background:rgba(255,255,255,0.2)}
+.ai-out{font-size:14px;color:var(--t2);line-height:1.8; white-space: pre-wrap;}
+</style>
+</head>
+<body>
+<div id="app">
+
+<header class="hdr">
+  <div class="brand">
+    <span class="brand-name">MARKET VITALS</span>
+    <span class="brand-sub">RISK TERMINAL</span>
+  </div>
+  <nav class="nav">
+    <button class="tab on" data-tab="market">マーケット</button>
+    <button class="tab" data-tab="stocks">銘柄・AI分析</button>
+  </nav>
+  <div class="hdr-r">
+    <div class="live"><div class="ld"></div>LIVE</div>
+    <div id="clock"></div>
+  </div>
+</header>
+
+<div class="panel on main" id="tab-market">
+  <div class="sl">主要市場指標</div>
+  <div class="mg" id="metrics-grid"></div>
+</div>
+
+<div class="panel main" id="tab-stocks">
+  <div class="sl">モニタリング銘柄</div>
+  <div class="stock-grid" id="stock-grid"></div>
+  
+  <div class="glass-panel ai-bar">
+    <div class="ai-head">
+      <div>
+        <div class="ai-title">AI マーケットインサイト (Powered by Gemini)</div>
+        <div class="ai-sub">現在のマクロ指標と個別株価を統合分析します</div>
+      </div>
+      <button id="ai-btn" onclick="runAI()">✦ AI分析を実行</button>
+    </div>
+    <div id="ai-out" class="ai-out">← ボタンを押して分析を開始します。</div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const SYMBOLS = [
+  {id:'spx', sym:'^GSPC', name:'S&P 500', min:4500, max:7500, unit:'', dec:0},
+  {id:'ndx', sym:'^NDX', name:'NASDAQ 100', min:16000,max:28000,unit:'', dec:0},
+  {id:'n225',sym:'^N225', name:'日経平均株価', min:28000,max:60000,unit:'', dec:0},
+  {id:'vix', sym:'^VIX', name:'VIX 恐怖指数', min:10, max:50, unit:'', dec:2}
+];
+
+const STOCKS = [
+  {id:'msft',sym:'MSFT', name:'Microsoft', pe:'33x', pb:'12x', thesis:'クラウドとAIの統合基盤。極めて高い乗り換えコストがモート。'},
+  {id:'nvda',sym:'NVDA', name:'NVIDIA', pe:'40x', pb:'25x', thesis:'AIアクセラレーター市場の事実上の独占。CUDAエコシステムが強固。'},
+  {id:'googl',sym:'GOOGL',name:'Alphabet', pe:'23x', pb:'6x', thesis:'検索シェア90%超。AI統合による再評価余地あり。'},
+  {id:'tsm', sym:'TSM', name:'Taiwan Semi', pe:'20x', pb:'7x', thesis:'最先端半導体の製造シェア60%超。代替不可能なインフラ。'}
+];
+
+const CORS = url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+let mkt={}, stockMkt={};
+
+function startClock(){
+  const el=document.getElementById('clock');
+  setInterval(()=>el.textContent=new Date().toTimeString().slice(0,8), 1000);
+}
+
+async function fetchQ(sym){
+  try {
+    const res = await fetch(CORS(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=2d`));
+    const d = await res.json();
+    const meta = d.chart.result[0].meta;
+    const price = meta.regularMarketPrice;
+    const prev = meta.chartPreviousClose || price;
+    const chg = price - prev;
+    const pct = (chg / prev) * 100;
+    return {price, chg, pct};
+  } catch(e) { return null; }
+}
+
+async function refreshAll(){
+  await Promise.all(SYMBOLS.map(async s => { const d = await fetchQ(s.sym); if(d) mkt[s.id] = d; }));
+  await Promise.all(STOCKS.map(async s => { const d = await fetchQ(s.sym); if(d) stockMkt[s.id] = d; }));
+  renderMetrics();
+  renderStocks();
+}
+
+function renderMetrics(){
+  document.getElementById('metrics-grid').innerHTML = SYMBOLS.map(s => {
+    const d = mkt[s.id];
+    if(!d) return `<div class="glass-panel mc"><div class="mc-name">${s.name}</div><div style="margin-top:10px;color:var(--t3)">Loading...</div></div>`;
+    const st = d.pct < -1.5 ? 'danger' : d.pct < 0 ? 'warning' : 'safe';
+    const col = `var(--${st === 'danger' ? 'red' : st === 'warning' ? 'amber' : 'green'})`;
+    const rp = Math.max(0, Math.min(100, ((d.price-s.min)/(s.max-s.min))*100));
+    return `
+    <div class="glass-panel mc ${st}">
+      <div class="mc-row1">
+        <div><div class="mc-name">${s.name}</div><div class="mc-tick">${s.sym}</div></div>
+        <div class="badge ${st}">${st.toUpperCase()}</div>
+      </div>
+      <div class="mc-price" style="color:${col}">${d.price.toLocaleString(undefined, {minimumFractionDigits:s.dec, maximumFractionDigits:s.dec})}</div>
+      <div class="mc-chg" style="color:${col}">
+        ${d.chg>=0?'↑':'↓'} ${Math.abs(d.chg).toFixed(s.dec)} (${d.pct>=0?'+':''}${d.pct.toFixed(2)}%)
+      </div>
+      <div class="mc-range">
+        <div class="mc-rmeta"><span>${s.min}</span><span>${s.max}</span></div>
+        <div class="mc-track"><div class="mc-fill ${st}" style="width:${rp}%"><div class="mc-dot"></div></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderStocks(){
+  document.getElementById('stock-grid').innerHTML = STOCKS.map(s => {
+    const d = stockMkt[s.id];
+    const price = d ? `$${d.price.toFixed(2)}` : '--';
+    const col = d ? (d.chg >= 0 ? 'var(--green)' : 'var(--red)') : '#fff';
+    const chg = d ? `${d.chg>=0?'↑':'↓'} ${Math.abs(d.chg).toFixed(2)} (${d.pct>=0?'+':''}${d.pct.toFixed(2)}%)` : '--';
+    return `
+    <div class="glass-panel stock-card">
+      <div class="sk-ticker">${s.sym}</div>
+      <div class="sk-name">${s.name}</div>
+      <div class="sk-price">${price}</div>
+      <div class="sk-chg" style="color:${col}">${chg}</div>
+      <div class="sk-meta">
+        <div class="sk-row"><span>PER</span><span>${s.pe}</span></div>
+        <div class="sk-row"><span>PBR</span><span>${s.pb}</span></div>
+      </div>
+      <div class="sk-thesis">${s.thesis}</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── GEMINI AI INTEGRATION ───
+let aiRunning = false;
+async function runAI(){
+  if(aiRunning) return;
+  const out = document.getElementById('ai-out');
+  const btn = document.getElementById('ai-btn');
+  
+  // テスト用にプロンプトでAPIキーを取得（本番はサーバーサイドで処理してください）
+  const apiKey = prompt("テスト用 Gemini API キーを入力してください:\n(※キーをお持ちでない場合はキャンセルを押してください)");
+  
+  if(!apiKey) {
+    out.textContent = "APIキーが入力されなかったため、分析をキャンセルしました。";
+    return;
+  }
+
+  aiRunning = true;
+  btn.textContent = '✦ 分析中...';
+  out.style.color = 'var(--t3)';
+  out.textContent = 'Gemini が現在の市場データを解析しています...';
+
+  const ctx = `S&P500: ${mkt.spx?.price||'--'}, VIX: ${mkt.vix?.price||'--'}, 日経平均: ${mkt.n225?.price||'--'}`;
+  
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: `あなたはプロの投資家です。現在の市場環境（${ctx}）に基づき、長期投資のインサイトを日本語で300字以内で端的に提示してください。` }] }]
+      })
+    });
+    
+    if(!res.ok) throw new Error('APIリクエストに失敗しました');
+    const data = await res.json();
+    out.style.color = 'var(--t1)';
+    out.textContent = data.candidates[0].content.parts[0].text;
+  } catch(e) {
+    out.style.color = '#ff453a';
+    out.textContent = 'AI分析の取得に失敗しました。APIキーが間違っているか、ネットワーク制限の可能性があります。';
+  }
+  
+  btn.textContent = '↻ 再分析';
+  aiRunning = false;
+}
+
+// Tabs
+document.querySelectorAll('.tab').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    document.getElementById(`tab-${b.dataset.tab}`).classList.add('on');
+  });
+});
+
+startClock();
+refreshAll();
+setInterval(refreshAll, 90000);
+</script>
+</body>
+</html>
